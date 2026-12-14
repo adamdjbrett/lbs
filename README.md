@@ -1,5 +1,7 @@
 # lbs
 
+[![Deploy to xmit](https://github.com/adamdjbrett/lbs/actions/workflows/xmit-deploy.yml/badge.svg?branch=main)](https://github.com/adamdjbrett/lbs/actions/workflows/xmit-deploy.yml)
+
 ### How to
 
 Open `_data/metadata.yaml`
@@ -26,3 +28,5 @@ redirects:
 ```
 
 Change your redirects on `_data/metadata.yaml` , and update with your redirect url
+
+Thanks to [xmit.co](https://xmit.co) for hosting.
