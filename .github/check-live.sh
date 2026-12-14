@@ -3,12 +3,23 @@ set -euo pipefail
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-site=https://www.lyonsbehavioralservices.com
+site=https://lyonsbehavioralservices.com
+alias=https://www.lyonspsychologicalservices.com
 
+# Cloudflare sometimes challenges Actions runners. Keep public redirect
+# assertions mandatory. For challenged content, verify the TLS origin separately.
+used_origin=false
 check_url() {
   local url=$1 expected=$2 actual status
-  if actual=$(curl -sS --connect-timeout 5 --max-time 10 -o "$work/body" \
+  if actual=$(curl -sS -D "$work/headers" --connect-timeout 5 --max-time 10 -o "$work/body" \
     -w '%{http_code} %{redirect_url}' "$url"); then
+    if [[ "$actual" == '403 ' && "$url" == "$site/"* && "${GITHUB_ACTIONS:-}" == true ]] &&
+       grep -iq '^cf-ray:' "$work/headers"; then
+      used_origin=true
+      echo "::warning::Cloudflare returned 403 for $url on this runner. Checking xmit directly. Verify public access separately."
+      actual=$(curl -sS --connect-to "lyonsbehavioralservices.com:443:268.xmit.co:443" \
+        --connect-timeout 5 --max-time 10 -o "$work/body" -w '%{http_code} %{redirect_url}' "$url") || return 1
+    fi
     if [[ "$actual" != "$expected" ]]; then
       echo "$url returned $actual (expected $expected)"
       return 1
@@ -24,16 +35,22 @@ check_url() {
 }
 
 verify() {
-  check_url 'https://lyonsbehavioralservices.com/about/?check=deploy' "301 $site/about/?check=deploy" || return 1
+  if [[ "${1:-}" != --destination-only ]]; then
+    for from in "$alias" https://lyonspsychologicalservices.com https://lyons.chat https://www.lyons.chat; do
+      check_url "$from/" "301 $site/" || return 1
+      check_url "$from/legal/?check=deploy&keep=1" "301 $site/legal/?check=deploy&keep=1" || return 1
+    done
+  fi
   check_url "$site/" '200 ' || return 1
-  grep -Fq "$site" "$work/body" || { echo "Production URL missing from homepage"; return 1; }
-  check_url "$site/xmit-release.txt" '200 ' || return 1
-  grep -Fxq "$GITHUB_SHA" "$work/body" || { echo "Live release differs from $GITHUB_SHA"; return 1; }
+  grep -Fq "rel=\"canonical\" href=\"$site/\"" "$work/body" || { echo "Unexpected canonical"; return 1; }
+  if grep -Eiq 'http-equiv=.*refresh' "$work/body"; then return 1; fi
+  check_url "$site/legal/" '200 ' || return 1
+  grep -Fq "$site/legal/" "$work/body" || { echo "Unexpected privacy page URL"; return 1; }
 }
 
 for attempt in {1..12}; do
-  if verify; then
-    echo "Verified $site and public routing."
+  if verify "$@"; then
+    echo "Lyons checks passed. Used origin fallback: $used_origin"
     exit 0
   fi
   if (( attempt < 12 )); then sleep 10; fi

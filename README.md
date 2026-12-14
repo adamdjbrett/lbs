@@ -2,31 +2,15 @@
 
 [![Deploy to xmit](https://github.com/adamdjbrett/lbs/actions/workflows/xmit-deploy.yml/badge.svg?branch=main)](https://github.com/adamdjbrett/lbs/actions/workflows/xmit-deploy.yml)
 
-### How to
+## Lyons domain redirect
 
-Open `_data/metadata.yaml`
+The [full site](https://lyonsbehavioralservices.com/) is published from
+[lyons-1](https://github.com/adamdjbrett/lyons-1). Edit content there.
 
-```
-# SEO Configuration
-title: Lyons Behavioral Services
-description: Lyons Behavioral Services is now Lyons Psychological Services, PLLC
-language: en
-locale: en_US
-image: /img/logofooter.avif
-favicon: /img/logofooter.avif
-url: http://localhost:8080
-
-
-# Redirect Link URL
-redirects:
-  title: "Lyons Behavioral Services is now Lyons Psychological Services, PLLC"
-  information: 
-    text: "You will be automatically redirected to "
-    site: "Lyons Psychological Services, PLLC"
-    url: "https://www.adamdjbrett.com"
-    second: 3
-```
-
-Change your redirects on `_data/metadata.yaml` , and update with your redirect url
+This repository publishes only the permanent redirect for
+`www.lyonspsychologicalservices.com` to xmit. The workflow checks the
+destination homepage and privacy page before deploying `.github/xmit.toml`.
+Cloudflare handles the public aliases and preserves path and query.
+The Eleventy files are a fallback for the previous hosting provider.
 
 Thanks to [xmit.co](https://xmit.co) for hosting.

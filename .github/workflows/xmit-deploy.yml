@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SITE_URL: https://www.lyonsbehavioralservices.com
+      SITE_URL: https://www.lyonspsychologicalservices.com
+      CANONICAL: https://lyonsbehavioralservices.com
       XMIT_TEAM: ${{ vars.XMIT_TEAM }}
     steps:
       - uses: actions/checkout@v7
@@ -32,23 +33,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Build production site
-        env:
-          URL: ${{ env.SITE_URL }}
-          ELEVENTY_ENV: production
-        run: npm run build
-      - name: Prepare and verify upload
+      - name: Check destination before publishing a permanent redirect
+        run: bash .github/check-live.sh --destination-only
+      - name: Prepare redirect-only site
         run: |
-          test -s _site/index.html
-          printf '%s\n' "$GITHUB_SHA" > _site/xmit-release.txt
-          grep -Fq "$SITE_URL" _site/index.html
-          rm -f _site/{CNAME,_headers,_redirects}
-          test -s _site/404.html
-          cp .github/xmit.toml _site/xmit.toml
-          python3 -c 'import tomllib; tomllib.load(open("_site/xmit.toml", "rb"))'
+          mkdir redirect-site
+          cp .github/xmit.toml redirect-site/
+          python3 - <<'PYTHON'
+          import os, tomllib
+          with open('redirect-site/xmit.toml', 'rb') as config:
+              rules = tomllib.load(config)['redirects']
+          assert rules == [{'from': '^/(.*)$', 'to': os.environ['CANONICAL'] + '/$1', 'permanent': True}]
+          PYTHON
       - name: Deploy verified output
         env:
           XMIT_KEY: ${{ secrets.XMIT_KEY }}
@@ -61,7 +57,7 @@ jobs:
           test -n "$XMIT_KEY" || { echo "::error::Missing XMIT_KEY secret"; exit 1; }
           target="${SITE_URL#https://}@$XMIT_TEAM"
           for attempt in 1 2 3; do
-            if timeout --kill-after=10s 8m npx --yes @xmit.co/xmit@0.5.2-0 "$target" _site; then
+            if timeout --kill-after=10s 8m npx --yes @xmit.co/xmit@0.5.2-0 "$target" redirect-site; then
               echo "Uploaded $SITE_URL to xmit" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
