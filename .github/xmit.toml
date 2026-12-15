@@ -1,5 +1,0 @@
-# Fallback when accessed directly on xmit. Cloudflare also preserves queries.
-[[redirects]]
-from = "^/(.*)$"
-to = "https://lyonsbehavioralservices.com/$1"
-permanent = true
